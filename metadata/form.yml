@@ -1,0 +1,313 @@
+# chromium-policy-formula
+#
+# This file is part of chromium-policy-formula.
+# Licensed under the Apache License, Version 2.0 (Apache-2.0); see LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+#
+# SUSE Multi-Linux Manager / Uyuni form. Top-level keys map to pillar
+# chromium:... Fields are always shown; the manage_* and enable_* toggles
+# decide what is actually written. The privacy baseline is always applied.
+
+chromium:
+  $type: namespace
+
+  enable_chrome:
+    $type: boolean
+    $default: False
+    $help: Write policy into the Google Chrome directory (/etc/opt/chrome).
+
+  enable_chromium:
+    $type: boolean
+    $default: True
+    $help: Write policy into the Chromium directory (/etc/chromium).
+
+  enable_edge:
+    $type: boolean
+    $default: False
+    $help: Write policy into the Microsoft Edge directory (/etc/opt/edge).
+
+  policy_level:
+    $type: select
+    $values: ["managed", "recommended"]
+    $default: managed
+    $help: >-
+      managed = enforced (users cannot change); recommended = default that
+      users may override. Applies to the whole set written by this formula.
+
+  policy_filename:
+    $type: text
+    $default: zoda.json
+    $help: Filename written into the level directory. A distinctive name avoids clobbering other tools.
+
+  manage_dirs:
+    $type: boolean
+    $default: True
+    $help: Create the policy directory if it does not exist (and protect it as root-owned 0755).
+
+  chrome_policy_dir:
+    $type: text
+    $default: /etc/opt/chrome/policies
+    $help: Base policy directory for Google Chrome (level subdir is appended).
+
+  chromium_policy_dir:
+    $type: text
+    $default: /etc/chromium/policies
+    $help: Base policy directory for Chromium. This path is the most distro-variable; openSUSE uses /etc/chromium.
+
+  edge_policy_dir:
+    $type: text
+    $default: /etc/opt/edge/policies
+    $help: Base policy directory for Microsoft Edge (level subdir is appended).
+
+  privacy:
+    $type: group
+    metrics_reporting:
+      $type: boolean
+      $default: False
+      $help: MetricsReportingEnabled - send usage statistics and crash reports to the vendor.
+    url_keyed_collection:
+      $type: boolean
+      $default: False
+      $help: UrlKeyedAnonymizedDataCollectionEnabled - send URL-keyed anonymized data.
+    search_suggest:
+      $type: boolean
+      $default: False
+      $help: SearchSuggestEnabled - send keystrokes to the search provider for suggestions.
+    spellcheck_service:
+      $type: boolean
+      $default: False
+      $help: SpellCheckServiceEnabled - use the vendor's online spell-check service.
+    safe_browsing:
+      $type: select
+      $values: ["none", "standard", "enhanced"]
+      $default: standard
+      $help: SafeBrowsingProtectionLevel. "enhanced" sends more data to the vendor.
+
+  manage_startup:
+    $type: boolean
+    $default: False
+    $help: Manage homepage / new tab / startup behaviour.
+
+  startup:
+    $type: group
+    homepage_url:
+      $type: text
+      $optional: True
+      $help: HomepageLocation, for example https://intranet.example.de
+    homepage_is_newtab:
+      $type: boolean
+      $default: False
+      $help: HomepageIsNewTabPage - use the new tab page as the homepage.
+    new_tab_page_url:
+      $type: text
+      $optional: True
+      $help: NewTabPageLocation - URL shown for new tabs.
+    show_home_button:
+      $type: boolean
+      $default: True
+      $help: ShowHomeButton - show the Home button in the toolbar.
+    restore_on_startup:
+      $type: select
+      $values: ["unset", "last_session", "urls", "new_tab"]
+      $default: unset
+      $help: RestoreOnStartup. "urls" uses the list below; "unset" leaves it unmanaged.
+    restore_urls:
+      $type: text
+      $optional: True
+      $help: Comma-separated URLs opened at startup when restore_on_startup is "urls".
+
+  manage_browsing:
+    $type: boolean
+    $default: False
+    $help: Manage password manager, sync, incognito, dev tools, sign-in and similar.
+
+  browsing:
+    $type: group
+    password_manager:
+      $type: boolean
+      $default: False
+      $help: PasswordManagerEnabled - allow the built-in password manager.
+    sync_disabled:
+      $type: boolean
+      $default: True
+      $help: SyncDisabled - disable browser sync to the vendor account.
+    bookmark_bar:
+      $type: boolean
+      $default: True
+      $help: BookmarkBarEnabled - show the bookmark bar.
+    background_mode:
+      $type: boolean
+      $default: False
+      $help: BackgroundModeEnabled - keep the browser running in the background after closing.
+    incognito:
+      $type: select
+      $values: ["unset", "enabled", "disabled", "forced"]
+      $default: unset
+      $help: IncognitoModeAvailability. "unset" leaves it unmanaged.
+    dev_tools:
+      $type: select
+      $values: ["unset", "allowed", "disabled"]
+      $default: unset
+      $help: DeveloperToolsAvailability. "unset" leaves it unmanaged.
+    browser_signin:
+      $type: select
+      $values: ["unset", "disabled", "enabled", "forced"]
+      $default: unset
+      $help: BrowserSignin. "unset" leaves it unmanaged (Chromium often ignores this).
+
+  manage_dns:
+    $type: boolean
+    $default: False
+    $help: Manage DNS over HTTPS (DnsOverHttpsMode / DnsOverHttpsTemplates).
+
+  dns:
+    $type: group
+    mode:
+      $type: select
+      $values: ["off", "automatic", "secure"]
+      $default: automatic
+      $help: DnsOverHttpsMode. Use "off" to force DNS through a sovereign / on-premise resolver.
+    templates:
+      $type: text
+      $optional: True
+      $help: DnsOverHttpsTemplates - DoH server URI(s), space-separated, for example https://doh.example.de/dns-query
+
+  manage_auth:
+    $type: boolean
+    $default: False
+    $help: Manage integrated (Kerberos / SPNEGO) authentication for intranet sites.
+
+  auth:
+    $type: group
+    server_allowlist:
+      $type: text
+      $optional: True
+      $help: AuthServerAllowlist - comma-separated hosts, for example *.corp.example.de,*.intra.example.de
+    delegate_allowlist:
+      $type: text
+      $optional: True
+      $help: AuthNegotiateDelegateAllowlist - comma-separated hosts allowed Kerberos delegation.
+    disable_cname_lookup:
+      $type: boolean
+      $default: False
+      $help: DisableAuthNegotiateCnameLookup.
+    basic_auth_over_http:
+      $type: boolean
+      $default: False
+      $help: BasicAuthOverHttpEnabled - allow Basic auth over plain HTTP (normally keep off).
+
+  manage_search:
+    $type: boolean
+    $default: False
+    $help: Manage the default search provider.
+
+  search:
+    $type: group
+    enabled:
+      $type: boolean
+      $default: True
+      $help: DefaultSearchProviderEnabled.
+    name:
+      $type: text
+      $optional: True
+      $help: DefaultSearchProviderName, for example "Sovereign Search".
+    search_url:
+      $type: text
+      $optional: True
+      $help: DefaultSearchProviderSearchURL, for example https://search.example.de/?q={searchTerms}
+
+  block_unlisted_extensions:
+    $type: boolean
+    $default: False
+    $help: Block every extension not listed below (sets ExtensionSettings "*" to blocked).
+
+  extensions:
+    $type: edit-group
+    $minItems: 0
+    $maxItems: 50
+    $prototype:
+      $type: group
+      id:
+        $type: text
+        $help: Extension ID (32-character store ID).
+      installation_mode:
+        $type: select
+        $values: ["force_installed", "normal_installed", "allowed", "blocked", "removed"]
+        $default: force_installed
+        $help: ExtensionSettings installation_mode for this extension.
+      update_url:
+        $type: text
+        $optional: True
+        $help: >-
+          update_url. Chrome Web Store: https://clients2.google.com/service/update2/crx ;
+          a sovereign deployment self-hosts the .crx and points here.
+
+  bookmarks_folder:
+    $type: text
+    $optional: True
+    $help: Optional top-level folder name for the managed bookmarks below (ManagedBookmarks toplevel_name).
+
+  bookmarks:
+    $type: edit-group
+    $minItems: 0
+    $maxItems: 50
+    $prototype:
+      $type: group
+      name:
+        $type: text
+        $help: Bookmark title.
+      url:
+        $type: text
+        $help: Bookmark URL.
+
+  manage_chrome_specific:
+    $type: boolean
+    $default: False
+    $help: Apply Chrome-only policies (written to the Chrome file only).
+
+  chrome_specific:
+    $type: group
+    cloud_management_enrollment_token:
+      $type: text
+      $optional: True
+      $help: CloudManagementEnrollmentToken - Chrome Browser Cloud Management enrolment token.
+
+  manage_edge_specific:
+    $type: boolean
+    $default: False
+    $help: Apply Edge-only policies (written to the Edge file only).
+
+  edge_specific:
+    $type: group
+    personalization_reporting:
+      $type: boolean
+      $default: False
+      $help: PersonalizationReportingEnabled.
+    hubs_sidebar:
+      $type: boolean
+      $default: False
+      $help: HubsSidebarEnabled - the Edge sidebar / Copilot panel.
+    ntp_bing_chat:
+      $type: boolean
+      $default: False
+      $help: NewTabPageBingChatEnabled - Bing / Copilot chat on the new tab page.
+    spotlight:
+      $type: boolean
+      $default: False
+      $help: SpotlightExperiencesAndRecommendationsEnabled.
+    show_recommendations:
+      $type: boolean
+      $default: False
+      $help: ShowRecommendationsEnabled.
+    collections:
+      $type: boolean
+      $default: True
+      $help: EdgeCollectionsEnabled.
+    shopping_assistant:
+      $type: boolean
+      $default: False
+      $help: EdgeShoppingAssistantEnabled.
+    workspaces:
+      $type: boolean
+      $default: True
+      $help: EdgeWorkspacesEnabled.

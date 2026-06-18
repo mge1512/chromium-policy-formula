@@ -1,0 +1,9 @@
+-------------------------------------------------------------------
+Thu Jun 18 10:06:31 UTC 2026 - mge1512@github
+
+- Initial package: chromium-policy-formula 0.1.0
+  * Salt formula with MLM/Uyuni form managing Chromium-family policies
+    (Google Chrome, Chromium, Microsoft Edge) on Linux
+  * One form, three vendor toggles; shared common policy plus Chrome-only
+    and Edge-only groups; flat JSON written to managed/ or recommended/
+  * Licensed Apache-2.0

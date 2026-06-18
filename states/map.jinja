@@ -1,0 +1,169 @@
+# chromium-policy-formula
+#
+# This file is part of chromium-policy-formula.
+# Licensed under the Apache License, Version 2.0 (Apache-2.0); see LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Shared assembly. Builds the FLAT Chromium-family policy dictionaries (no
+# {"policies": ...} wrapper - that is Firefox-only) and a per-vendor target
+# list from pillar. Chrome, Chromium and Edge share the common core and only
+# diverge where the policy catalogue diverges.
+# Imported with (the lines below are plain text, not live tags):
+#   from "chromium-policy/map.jinja" import targets, cfg with context
+
+{#- friendly label -> Chromium integer enums -#}
+{%- set _safebrowsing = {'none': 0, 'standard': 1, 'enhanced': 2} %}
+{%- set _restore      = {'last_session': 1, 'urls': 4, 'new_tab': 5} %}
+{%- set _incognito    = {'enabled': 0, 'disabled': 1, 'forced': 2} %}
+{%- set _devtools     = {'allowed': 1, 'disabled': 2} %}
+{%- set _signin       = {'disabled': 0, 'enabled': 1, 'forced': 2} %}
+
+{#- ===== 1. privacy baseline (always written) ===== -#}
+{%- set common = {} %}
+{%- do common.update({
+      'MetricsReportingEnabled': salt['pillar.get']('chromium:privacy:metrics_reporting', False),
+      'UrlKeyedAnonymizedDataCollectionEnabled': salt['pillar.get']('chromium:privacy:url_keyed_collection', False),
+      'SearchSuggestEnabled': salt['pillar.get']('chromium:privacy:search_suggest', False),
+      'SpellCheckServiceEnabled': salt['pillar.get']('chromium:privacy:spellcheck_service', False),
+      'SafeBrowsingProtectionLevel': _safebrowsing.get(salt['pillar.get']('chromium:privacy:safe_browsing', 'standard'), 1),
+}) %}
+
+{#- ===== 2. startup / homepage (opt-in) ===== -#}
+{%- if salt['pillar.get']('chromium:manage_startup', False) %}
+{%-   set s = salt['pillar.get']('chromium:startup', {}) %}
+{%-   if s.get('homepage_url') %}{%- do common.update({'HomepageLocation': s.get('homepage_url')}) %}{%- endif %}
+{%-   do common.update({'HomepageIsNewTabPage': s.get('homepage_is_newtab', False)}) %}
+{%-   if s.get('new_tab_page_url') %}{%- do common.update({'NewTabPageLocation': s.get('new_tab_page_url')}) %}{%- endif %}
+{%-   do common.update({'ShowHomeButton': s.get('show_home_button', True)}) %}
+{%-   set ros = s.get('restore_on_startup', 'unset') %}
+{%-   if ros in _restore %}
+{%-     do common.update({'RestoreOnStartup': _restore[ros]}) %}
+{%-     if ros == 'urls' %}
+{%-       set urls = [] %}
+{%-       for u in (s.get('restore_urls', '') | string).replace(',', ' ').split() %}{%- do urls.append(u) %}{%- endfor %}
+{%-       if urls %}{%- do common.update({'RestoreOnStartupURLs': urls}) %}{%- endif %}
+{%-     endif %}
+{%-   endif %}
+{%- endif %}
+
+{#- ===== 3. browsing controls (opt-in) ===== -#}
+{%- if salt['pillar.get']('chromium:manage_browsing', False) %}
+{%-   set b = salt['pillar.get']('chromium:browsing', {}) %}
+{%-   do common.update({
+        'PasswordManagerEnabled': b.get('password_manager', False),
+        'SyncDisabled': b.get('sync_disabled', True),
+        'BookmarkBarEnabled': b.get('bookmark_bar', True),
+        'BackgroundModeEnabled': b.get('background_mode', False),
+      }) %}
+{%-   set inc = b.get('incognito', 'unset') %}
+{%-   if inc in _incognito %}{%- do common.update({'IncognitoModeAvailability': _incognito[inc]}) %}{%- endif %}
+{%-   set dt = b.get('dev_tools', 'unset') %}
+{%-   if dt in _devtools %}{%- do common.update({'DeveloperToolsAvailability': _devtools[dt]}) %}{%- endif %}
+{%-   set si = b.get('browser_signin', 'unset') %}
+{%-   if si in _signin %}{%- do common.update({'BrowserSignin': _signin[si]}) %}{%- endif %}
+{%- endif %}
+
+{#- ===== 4. DNS over HTTPS (opt-in) ===== -#}
+{%- if salt['pillar.get']('chromium:manage_dns', False) %}
+{%-   set d = salt['pillar.get']('chromium:dns', {}) %}
+{%-   do common.update({'DnsOverHttpsMode': d.get('mode', 'automatic')}) %}
+{%-   if d.get('templates') %}{%- do common.update({'DnsOverHttpsTemplates': d.get('templates')}) %}{%- endif %}
+{%- endif %}
+
+{#- ===== 5. integrated (Kerberos / SPNEGO) auth (opt-in) =====
+       Note: Auth*Allowlist are comma-separated STRINGS in Chromium, not arrays. -#}
+{%- if salt['pillar.get']('chromium:manage_auth', False) %}
+{%-   set a = salt['pillar.get']('chromium:auth', {}) %}
+{%-   if a.get('server_allowlist') %}{%- do common.update({'AuthServerAllowlist': a.get('server_allowlist')}) %}{%- endif %}
+{%-   if a.get('delegate_allowlist') %}{%- do common.update({'AuthNegotiateDelegateAllowlist': a.get('delegate_allowlist')}) %}{%- endif %}
+{%-   do common.update({
+        'DisableAuthNegotiateCnameLookup': a.get('disable_cname_lookup', False),
+        'BasicAuthOverHttpEnabled': a.get('basic_auth_over_http', False),
+      }) %}
+{%- endif %}
+
+{#- ===== 6. default search (opt-in) ===== -#}
+{%- if salt['pillar.get']('chromium:manage_search', False) %}
+{%-   set se = salt['pillar.get']('chromium:search', {}) %}
+{%-   do common.update({'DefaultSearchProviderEnabled': se.get('enabled', True)}) %}
+{%-   if se.get('name') %}{%- do common.update({'DefaultSearchProviderName': se.get('name')}) %}{%- endif %}
+{%-   if se.get('search_url') %}{%- do common.update({'DefaultSearchProviderSearchURL': se.get('search_url')}) %}{%- endif %}
+{%- endif %}
+
+{#- ===== 7. extensions -> ExtensionSettings (keyed dict) ===== -#}
+{%- set ext_list = salt['pillar.get']('chromium:extensions', []) %}
+{%- set ext_settings = {} %}
+{%- if salt['pillar.get']('chromium:block_unlisted_extensions', False) %}
+{%-   do ext_settings.update({'*': {'installation_mode': 'blocked'}}) %}
+{%- endif %}
+{%- for e in ext_list %}
+{%-   if e.get('id') %}
+{%-     set entry = {'installation_mode': e.get('installation_mode', 'normal_installed')} %}
+{%-     if e.get('update_url') %}{%- do entry.update({'update_url': e.get('update_url')}) %}{%- endif %}
+{%-     do ext_settings.update({e.get('id'): entry}) %}
+{%-   endif %}
+{%- endfor %}
+{%- if ext_settings %}{%- do common.update({'ExtensionSettings': ext_settings}) %}{%- endif %}
+
+{#- ===== 8. managed bookmarks -> ManagedBookmarks (list) ===== -#}
+{%- set bm_list = salt['pillar.get']('chromium:bookmarks', []) %}
+{%- set bm_folder = salt['pillar.get']('chromium:bookmarks_folder', '') %}
+{%- set bookmarks = [] %}
+{%- if bm_folder %}{%- do bookmarks.append({'toplevel_name': bm_folder}) %}{%- endif %}
+{%- for bm in bm_list %}
+{%-   if bm.get('name') and bm.get('url') %}{%- do bookmarks.append({'name': bm.get('name'), 'url': bm.get('url')}) %}{%- endif %}
+{%- endfor %}
+{%- if bm_list %}{%- do common.update({'ManagedBookmarks': bookmarks}) %}{%- endif %}
+
+{#- ===== vendor-specific extras ===== -#}
+{%- set chrome_extra = {} %}
+{%- if salt['pillar.get']('chromium:manage_chrome_specific', False) %}
+{%-   set c = salt['pillar.get']('chromium:chrome_specific', {}) %}
+{%-   if c.get('cloud_management_enrollment_token') %}
+{%-     do chrome_extra.update({'CloudManagementEnrollmentToken': c.get('cloud_management_enrollment_token')}) %}
+{%-   endif %}
+{%- endif %}
+
+{%- set edge_extra = {} %}
+{%- if salt['pillar.get']('chromium:manage_edge_specific', False) %}
+{%-   set ed = salt['pillar.get']('chromium:edge_specific', {}) %}
+{%-   do edge_extra.update({
+        'PersonalizationReportingEnabled': ed.get('personalization_reporting', False),
+        'HubsSidebarEnabled': ed.get('hubs_sidebar', False),
+        'NewTabPageBingChatEnabled': ed.get('ntp_bing_chat', False),
+        'SpotlightExperiencesAndRecommendationsEnabled': ed.get('spotlight', False),
+        'ShowRecommendationsEnabled': ed.get('show_recommendations', False),
+        'EdgeCollectionsEnabled': ed.get('collections', True),
+        'EdgeShoppingAssistantEnabled': ed.get('shopping_assistant', False),
+        'EdgeWorkspacesEnabled': ed.get('workspaces', True),
+      }) %}
+{%- endif %}
+
+{#- ===== assemble per-vendor flat dicts ===== -#}
+{%- set chrome_pol = {} %}{%- do chrome_pol.update(common) %}{%- do chrome_pol.update(chrome_extra) %}
+{%- set chromium_pol = {} %}{%- do chromium_pol.update(common) %}
+{%- set edge_pol = {} %}{%- do edge_pol.update(common) %}{%- do edge_pol.update(edge_extra) %}
+
+{#- ===== config: level, filename, dir management ===== -#}
+{%- set level = salt['pillar.get']('chromium:policy_level', 'managed') %}
+{%- set fname = salt['pillar.get']('chromium:policy_filename', 'zoda.json') %}
+{%- set cfg = {
+      'level': level,
+      'filename': fname,
+      'manage_dirs': salt['pillar.get']('chromium:manage_dirs', True),
+} %}
+
+{%- set chrome_dir   = salt['pillar.get']('chromium:chrome_policy_dir',   '/etc/opt/chrome/policies') %}
+{%- set chromium_dir = salt['pillar.get']('chromium:chromium_policy_dir', '/etc/chromium/policies') %}
+{%- set edge_dir     = salt['pillar.get']('chromium:edge_policy_dir',     '/etc/opt/edge/policies') %}
+
+{%- set targets = [] %}
+{%- if salt['pillar.get']('chromium:enable_chrome', False) %}
+{%-   do targets.append({'name': 'chrome',   'file': chrome_dir   ~ '/' ~ level ~ '/' ~ fname, 'policies': chrome_pol}) %}
+{%- endif %}
+{%- if salt['pillar.get']('chromium:enable_chromium', False) %}
+{%-   do targets.append({'name': 'chromium', 'file': chromium_dir ~ '/' ~ level ~ '/' ~ fname, 'policies': chromium_pol}) %}
+{%- endif %}
+{%- if salt['pillar.get']('chromium:enable_edge', False) %}
+{%-   do targets.append({'name': 'edge',     'file': edge_dir     ~ '/' ~ level ~ '/' ~ fname, 'policies': edge_pol}) %}
+{%- endif %}

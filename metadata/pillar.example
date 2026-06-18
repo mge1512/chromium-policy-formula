@@ -1,0 +1,81 @@
+# chromium-policy-formula - example pillar
+# SPDX-License-Identifier: Apache-2.0
+# Mirrors what the SUSE Multi-Linux Manager form produces under "chromium:".
+# This example enables all three browsers so the output can be inspected.
+
+chromium:
+  enable_chrome: true
+  enable_chromium: true
+  enable_edge: true
+  policy_level: managed
+  policy_filename: zoda.json
+  manage_dirs: true
+
+  # privacy baseline (always written)
+  privacy:
+    metrics_reporting: false
+    url_keyed_collection: false
+    search_suggest: false
+    spellcheck_service: false
+    safe_browsing: standard
+
+  manage_startup: true
+  startup:
+    homepage_url: "https://intranet.example.de"
+    homepage_is_newtab: false
+    show_home_button: true
+    restore_on_startup: urls
+    restore_urls: "https://intranet.example.de, https://wiki.example.de"
+
+  manage_browsing: true
+  browsing:
+    password_manager: false
+    sync_disabled: true
+    bookmark_bar: true
+    incognito: disabled
+    dev_tools: unset
+    browser_signin: unset
+
+  manage_dns: true
+  dns:
+    mode: "off"
+    templates: ""
+
+  manage_auth: true
+  auth:
+    server_allowlist: "*.corp.example.de,*.intra.example.de"
+    delegate_allowlist: "*.corp.example.de"
+    disable_cname_lookup: false
+    basic_auth_over_http: false
+
+  manage_search: true
+  search:
+    enabled: true
+    name: "Sovereign Search"
+    search_url: "https://search.example.de/?q={searchTerms}"
+
+  block_unlisted_extensions: true
+  extensions:
+    - id: "cjpalhdlnbpafiamejdnhcphjbkeiagm"
+      installation_mode: force_installed
+      update_url: "https://clients2.google.com/service/update2/crx"
+
+  bookmarks_folder: "Firma"
+  bookmarks:
+    - name: "Intranet"
+      url: "https://intranet.example.de"
+
+  manage_chrome_specific: true
+  chrome_specific:
+    cloud_management_enrollment_token: ""
+
+  manage_edge_specific: true
+  edge_specific:
+    personalization_reporting: false
+    hubs_sidebar: false
+    ntp_bing_chat: false
+    spotlight: false
+    show_recommendations: false
+    collections: true
+    shopping_assistant: false
+    workspaces: true

@@ -1,0 +1,46 @@
+{
+  "AuthNegotiateDelegateAllowlist": "*.corp.example.de",
+  "AuthServerAllowlist": "*.corp.example.de,*.intra.example.de",
+  "BackgroundModeEnabled": false,
+  "BasicAuthOverHttpEnabled": false,
+  "BookmarkBarEnabled": true,
+  "DefaultSearchProviderEnabled": true,
+  "DefaultSearchProviderName": "Sovereign Search",
+  "DefaultSearchProviderSearchURL": "https://search.example.de/?q={searchTerms}",
+  "DisableAuthNegotiateCnameLookup": false,
+  "DnsOverHttpsMode": "off",
+  "ExtensionSettings": {
+    "*": {
+      "installation_mode": "blocked"
+    },
+    "cjpalhdlnbpafiamejdnhcphjbkeiagm": {
+      "installation_mode": "force_installed",
+      "update_url": "https://clients2.google.com/service/update2/crx"
+    }
+  },
+  "HomepageIsNewTabPage": false,
+  "HomepageLocation": "https://intranet.example.de",
+  "IncognitoModeAvailability": 1,
+  "ManagedBookmarks": [
+    {
+      "toplevel_name": "Firma"
+    },
+    {
+      "name": "Intranet",
+      "url": "https://intranet.example.de"
+    }
+  ],
+  "MetricsReportingEnabled": false,
+  "PasswordManagerEnabled": false,
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": [
+    "https://intranet.example.de",
+    "https://wiki.example.de"
+  ],
+  "SafeBrowsingProtectionLevel": 1,
+  "SearchSuggestEnabled": false,
+  "ShowHomeButton": true,
+  "SpellCheckServiceEnabled": false,
+  "SyncDisabled": true,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false
+}

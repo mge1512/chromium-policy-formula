@@ -1,0 +1,3 @@
+description: Manage Chromium-family (Chrome, Chromium, Edge) enterprise policies
+group: general_system_configuration
+after: []
