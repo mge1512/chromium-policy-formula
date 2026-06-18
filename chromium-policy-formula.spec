@@ -17,7 +17,7 @@
 
 Name:           %{fname}-formula
 Version:        0.1.0
-Release:        0
+Release:        0.mge
 Summary:        Salt formula to manage Chromium-family (Chrome/Chromium/Edge) policies
 License:        Apache-2.0
 Group:          System/Management
@@ -42,8 +42,8 @@ policy directory.
 %build
 
 %install
-install -d %{buildroot}%{_datadir}/susemanager/formulas/states/%{fname}
-install -d %{buildroot}%{_datadir}/susemanager/formulas/metadata/%{fname}
+mkdir -p %{buildroot}%{_datadir}/susemanager/formulas/states/%{fname}
+mkdir -p %{buildroot}%{_datadir}/susemanager/formulas/metadata/%{fname}
 install -m 0644 states/init.sls   %{buildroot}%{_datadir}/susemanager/formulas/states/%{fname}/init.sls
 install -m 0644 states/map.jinja  %{buildroot}%{_datadir}/susemanager/formulas/states/%{fname}/map.jinja
 install -m 0644 metadata/form.yml     %{buildroot}%{_datadir}/susemanager/formulas/metadata/%{fname}/form.yml
@@ -52,10 +52,6 @@ install -m 0644 metadata/metadata.yml %{buildroot}%{_datadir}/susemanager/formul
 %files
 %license LICENSE
 %doc README.md
-%dir %{_datadir}/susemanager/formulas
-%dir %{_datadir}/susemanager/formulas/states
-%dir %{_datadir}/susemanager/formulas/metadata
-%{_datadir}/susemanager/formulas/states/%{fname}
-%{_datadir}/susemanager/formulas/metadata/%{fname}
+%{_datadir}/susemanager
 
 %changelog
